@@ -6,10 +6,13 @@ import authRouter from "./routes/auth.routes.js";
 import chatRouter from "./routes/chat.routes.js";
 import morgon from "morgan";
 const app = express();
+const corsOrigins = (process.env.FRONTEND_URL || "http://localhost:5173")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
 
-// CORS (correct)
 app.use(cors({
-    origin: "http://localhost:5173",
+    origin: corsOrigins,
     credentials: true,
     methods: ["GET", "POST", "PUT", "DELETE"],
 }));

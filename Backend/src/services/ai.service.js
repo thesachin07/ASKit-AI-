@@ -20,7 +20,7 @@ let lastMistralRequestAt = 0;
 
 try {
     geminiModel = new ChatGoogleGenerativeAI({
-        model: 'gemini-3.5-flash-lite',
+        model: geminiModelName,
         apiKey: process.env.GEMINI_API_KEY,
         temperature: 0
     });
@@ -313,7 +313,7 @@ export async function generateResponse(messages) {
                 modelQuotaExhausted = true;
 
                 // Try with Mistral if available
-                if (false && mistralModel && modelToUse === geminiModel) {
+                if (mistralModel && modelToUse === geminiModel) {
                     // console.log("🔄 Retrying with Mistral model...\n");
                     const mistralAgent = createAgent(mistralModel);
                     
@@ -353,15 +353,7 @@ export async function generateResponse(messages) {
     } catch (error) {
         console.error("\n❌ ERROR in generateResponse:");
         console.error("Error message:", error.message);
-        
-        // Provide user-friendly error message
-        if (isQuotaError(error)) {
-            return "⏱️ API rate limit reached. Please wait a moment and try again. The system will automatically switch to a backup model for the next request.";
-        } else if (error.message.includes("API key")) {
-            return "❌ API key error. Please check your configuration.";
-        } else {
-            return `❌ Error: ${error.message}`;
-        }
+        throw error;
     }
 }
 

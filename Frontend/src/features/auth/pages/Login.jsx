@@ -1,16 +1,17 @@
 import React, { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useAuth } from '../hook/useAuth'
-import { useSelector } from 'react-redux'
 import { Navigate } from 'react-router'
+import { useAuthStore } from '../auth.store'
 
 
 const Login = () => {
     const [ email, setEmail ] = useState('')
     const [ password, setPassword ] = useState('')
 
-    const user = useSelector(state => state.auth.user)
-    const loading = useSelector(state => state.auth.loading)
+    const user = useAuthStore((state) => state.user)
+    const loading = useAuthStore((state) => state.loading)
+    const error = useAuthStore((state) => state.error)
 
     const { handleLogin } = useAuth()
 
@@ -24,8 +25,8 @@ const Login = () => {
         //     password,
         // }
 
-await handleLogin(email, password)
-        navigate("/")
+        const loggedIn = await handleLogin(email, password)
+        if (loggedIn) navigate("/")
 
     }
 
@@ -45,6 +46,11 @@ await handleLogin(email, password)
                     </p>
 
                     <form onSubmit={submitForm} className="mt-8 space-y-5">
+                        {error && (
+                            <p role="alert" className="rounded-lg border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+                                {error}
+                            </p>
+                        )}
                         <div>
                             <label htmlFor="email" className="mb-2 block text-sm font-medium text-zinc-200">
                                 Email
@@ -77,6 +83,7 @@ await handleLogin(email, password)
 
                         <button
                             type="submit"
+                            disabled={loading}
                             className="w-full rounded-lg bg-[#31b8c6] px-4 py-3 font-semibold text-zinc-950 transition hover:bg-[#45c7d4] focus:outline-none focus:shadow-[0_0_0_3px_rgba(49,184,198,0.35)]"
                         >
                             Login

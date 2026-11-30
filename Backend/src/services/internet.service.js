@@ -1,9 +1,14 @@
 import { tavily } from "@tavily/core";
 
-const tvly = tavily({ apiKey: process.env.TAVILY_API_KEY });
+const tvly = process.env.TAVILY_API_KEY
+  ? tavily({ apiKey: process.env.TAVILY_API_KEY })
+  : null;
 
 export const searchInternet = async (input) => {
   try {
+    if (!tvly) {
+      return "Internet search is unavailable because TAVILY_API_KEY is not configured.";
+    }
     // Handle both direct query string and object with query property
     const query = typeof input === 'string' ? input : input.query;
     

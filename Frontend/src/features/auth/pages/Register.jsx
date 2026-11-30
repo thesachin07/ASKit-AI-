@@ -1,21 +1,21 @@
 import React, { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
+import { useAuth } from '../hook/useAuth'
+import { useAuthStore } from '../auth.store'
 
 const Register = () => {
   const [username, setUsername] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const { handleRegister } = useAuth()
+  const navigate = useNavigate()
+  const loading = useAuthStore((state) => state.loading)
+  const error = useAuthStore((state) => state.error)
 
-  const submitForm = (event) => {
+  const submitForm = async (event) => {
     event.preventDefault()
-
-    const payload = {
-      username,
-      email,
-      password,
-    }
-
-    console.log('Register payload:', payload)
+    const registered = await handleRegister(username, email, password)
+    if (registered) navigate('/login')
   }
 
   return (
@@ -30,6 +30,11 @@ const Register = () => {
           </p>
 
           <form onSubmit={submitForm} className="mt-8 space-y-5">
+            {error && (
+              <p role="alert" className="rounded-lg border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+                {error}
+              </p>
+            )}
             <div>
               <label htmlFor="username" className="mb-2 block text-sm font-medium text-zinc-200">
                 Username
@@ -77,6 +82,7 @@ const Register = () => {
 
             <button
               type="submit"
+              disabled={loading}
               className="w-full rounded-lg bg-[#31b8c6] px-4 py-3 font-semibold text-zinc-950 transition hover:bg-[#45c7d4] focus:outline-none focus:shadow-[0_0_0_3px_rgba(49,184,198,0.35)]"
             >
               Register

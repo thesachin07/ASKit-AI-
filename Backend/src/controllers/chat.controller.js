@@ -22,6 +22,18 @@ export async function sendMessage(req, res) {
         }
 
         const resolvedChatId = activeChatId || chat._id;
+        if (activeChatId) {
+            const ownedChat = await chatModel.exists({
+                _id: activeChatId,
+                user: req.user.id
+            });
+            if (!ownedChat) {
+                return res.status(404).json({
+                    message: "Chat not found",
+                    requestId
+                });
+            }
+        }
 
         await messageModel.create({
             chat: resolvedChatId,
@@ -29,7 +41,7 @@ export async function sendMessage(req, res) {
             role: "user"
         });
 
-        const messages = await messageModel.find({ chat: resolvedChatId });
+        const messages = await messageModel.find({ chat: resolvedChatId }).sort({ createdAt: 1 });
         const result = await generateResponse(messages);
 
         const aiMessage = await messageModel.create({
@@ -46,7 +58,10 @@ export async function sendMessage(req, res) {
         };
 
         if (socketId) {
-            getIO().to(socketId).emit("ai-response", payload);
+            const targetSocket = getIO().sockets.sockets.get(socketId);
+            if (targetSocket?.data.userId === req.user.id) {
+                targetSocket.emit("ai-response", payload);
+            }
         }
 
         return res.status(201).json({
@@ -60,10 +75,13 @@ export async function sendMessage(req, res) {
         console.error("Error processing chat message:", error);
 
         if (socketId) {
-            getIO().to(socketId).emit("ai-error", {
-                error: error.message,
-                requestId
-            });
+            const targetSocket = getIO().sockets.sockets.get(socketId);
+            if (targetSocket?.data.userId === req.user.id) {
+                targetSocket.emit("ai-error", {
+                    error: error.message,
+                    requestId
+                });
+            }
         }
 
         return res.status(500).json({
@@ -78,7 +96,7 @@ export async function sendMessage(req, res) {
 export async function getChats(req, res) {
     const user = req.user
 
-    const chats = await chatModel.find({ user: user.id })
+    const chats = await chatModel.find({ user: user.id }).sort({ updatedAt: -1 })
 
     res.status(200).json({
         message: "Chats retrieved successfully",
@@ -100,9 +118,7 @@ export async function getMessages(req, res) {
         })
     }
 
-    const messages = await messageModel.find({
-        chat: chatId
-    })
+    const messages = await messageModel.find({ chat: chatId }).sort({ createdAt: 1 })
 
     res.status(200).json({
         message: "Messages retrieved successfully",
@@ -114,13 +130,9 @@ export async function deleteChat(req, res) {
 
     const { chatId } = req.params;
 
-    const chat = await chatModel.findOneAndDelete({
+    const chat = await chatModel.findOne({
         _id: chatId,
         user: req.user.id
-    })
-
-    await messageModel.deleteMany({
-        chat: chatId
     })
 
     if (!chat) {
@@ -128,6 +140,9 @@ export async function deleteChat(req, res) {
             message: "Chat not found"
         })
     }
+
+    await messageModel.deleteMany({ chat: chatId })
+    await chatModel.findByIdAndDelete(chatId)
 
     res.status(200).json({
         message: "Chat deleted successfully"

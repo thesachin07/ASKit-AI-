@@ -1,11 +1,11 @@
 import React from 'react'
-import { useSelector } from 'react-redux'
 import { Navigate } from 'react-router'
+import { useAuthStore } from '../auth.store'
 
 
 const Protected = ({ children }) => {
-    const user = useSelector(state => state.auth.user)
-    const loading = useSelector(state => state.auth.loading)
+    const user = useAuthStore((state) => state.user)
+    const loading = useAuthStore((state) => state.loading)
 
     if (loading) {
         return <div>Loading...</div>

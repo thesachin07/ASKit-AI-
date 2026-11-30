@@ -1,22 +1,21 @@
 import React, { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
-import { useDispatch, useSelector } from "react-redux";
 import { useChat } from "../hooks/useChat";
 import remarkGfm from "remark-gfm";
-import { addAiResponse, addNewMessage, setError, setLoading } from "../chat.slice";
 import { socket } from "../service/chat.socket";
+import { useChatStore } from "../chat.store";
 
 const Dashboard = () => {
   const chat = useChat();
-  const dispatch = useDispatch();
   const [chatInput, setChatInput] = useState("");
   const [isTyping, setIsTyping] = useState(false);
   const pendingRequests = useRef(new Map());
   const chatRef = useRef(chat);
   const handleSocketResponse = useRef(() => {});
   const handleSocketError = useRef(() => {});
-  const chats = useSelector((state) => state.chat.chats);
-  const currentChatId = useSelector((state) => state.chat.currentChatId);
+  const chats = useChatStore((state) => state.chats);
+  const currentChatId = useChatStore((state) => state.currentChatId);
+  const chatError = useChatStore((state) => state.error);
 
   useEffect(() => {
     const completeRequest = (payload) => {
@@ -26,13 +25,14 @@ const Dashboard = () => {
       if (!pendingRequest) return;
 
       pendingRequests.current.delete(requestId);
-      dispatch(addAiResponse({
+      useChatStore.getState().addAiResponse({
         pendingChatId: pendingRequest.optimisticChatId,
         chatId: payload.chatId,
         reply: payload.reply,
         title: payload.title,
-      }));
-      dispatch(setLoading(false));
+        requestId,
+      });
+      useChatStore.getState().setLoading(false);
       setIsTyping(false);
     };
 
@@ -43,14 +43,14 @@ const Dashboard = () => {
       if (!pendingRequest) return;
 
       pendingRequests.current.delete(requestId);
-      dispatch(addNewMessage({
+      useChatStore.getState().addNewMessage({
         chatId: pendingRequest.optimisticChatId,
         content: "I couldn't complete that request. Please try again.",
         role: "ai",
         id: `error-${requestId}`,
-      }));
-      dispatch(setError(payload.error));
-      dispatch(setLoading(false));
+      });
+      useChatStore.getState().setError(payload.error);
+      useChatStore.getState().setLoading(false);
       setIsTyping(false);
     };
 
@@ -67,7 +67,7 @@ const Dashboard = () => {
       handleSocketResponse.current = () => {};
       handleSocketError.current = () => {};
     };
-  }, [dispatch]);
+  }, []);
 
   const handleSubmitMessage = (event) => {
     event.preventDefault();
@@ -141,6 +141,7 @@ const Dashboard = () => {
 
         <button
           type="button"
+          onClick={() => chat.handleNewChat()}
           className="flex items-center gap-2 mb-6 px-3 py-2 rounded-lg border border-white/10 text-white/50 text-[13px] hover:border-white/20 hover:text-white/70 transition-all duration-150 group"
         >
           <svg
@@ -165,9 +166,9 @@ const Dashboard = () => {
         </p>
 
         <nav className="flex flex-col gap-0.5 overflow-y-auto flex-1">
-          {Object.values(chats).map((c, index) => (
+          {Object.values(chats).map((c) => (
             <button
-              key={index}
+              key={c.id}
               type="button"
               onClick={() => openChat(c.id)}
               className={`group w-full text-left px-3 py-2 rounded-lg text-[13px] transition-all duration-150 truncate
@@ -207,6 +208,14 @@ const Dashboard = () => {
 
           <div className="flex items-center gap-2">
             <button
+              type="button"
+              onClick={() => {
+                if (!currentChatId) return;
+                chat.handleDeleteChat(currentChatId).catch((error) => {
+                  useChatStore.getState().setError(error.response?.data?.message || "Failed to delete chat");
+                });
+              }}
+              disabled={!currentChatId}
               className="px-3 py-1.5 rounded-md bg-white/[0.04] border border-white/[0.08] text-[11px] text-white/70 font-medium tracking-wide
 transition-all duration-200 ease-out hover:bg-red-500/10 hover:border-red-400/40 hover:text-red-300 hover:shadow-lg hover:shadow-red-500/20 hover:scale-105 active:scale-95"
             >
@@ -217,6 +226,11 @@ transition-all duration-200 ease-out hover:bg-red-500/10 hover:border-red-400/40
 
 
         <div className="flex-1 overflow-y-auto px-4 md:px-8 lg:px-16 xl:px-32 py-8 space-y-6 pb-40">
+          {chatError && (
+            <div role="alert" className="rounded-lg border border-red-400/20 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+              {chatError}
+            </div>
+          )}
           {chats[currentChatId]?.messages.map((message) => (
             <div
               key={message.id}
@@ -343,9 +357,6 @@ transition-all duration-200 ease-out hover:bg-red-500/10 hover:border-red-400/40
               onChange={(e) => setChatInput(e.target.value)}
               placeholder="Ask anything..."
               className="flex-1 bg-transparent text-[14px] text-white/85 placeholder-white/20 outline-none py-0.5 min-h-[24px]"
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) handleSubmitMessage(e);
-              }}
             />
 
             <button
