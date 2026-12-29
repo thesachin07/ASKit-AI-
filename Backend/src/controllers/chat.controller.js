@@ -39,7 +39,8 @@ export async function sendMessage(req, res) {
         await messageModel.create({
             chat: resolvedChatId,
             content: message,
-            role: "user"
+            role: "user",
+            clientId: requestId ? `user-${requestId}` : undefined
         });
 
         const messages = await messageModel.find({ chat: resolvedChatId }).sort({ createdAt: 1 });
@@ -149,4 +150,41 @@ export async function deleteChat(req, res) {
     res.status(200).json({
         message: "Chat deleted successfully"
     })
+}
+
+export async function editMessage(req, res) {
+    const { chatId, messageId } = req.params;
+    const content = String(req.body.content || "").trim();
+    if (!content) {
+        return res.status(400).json({ message: "Message cannot be empty" });
+    }
+
+    try {
+        const chat = await chatModel.findOne({ _id: chatId, user: req.user.id });
+        if (!chat) {
+            return res.status(404).json({ message: "Chat not found" });
+        }
+
+        const messages = await messageModel.find({ chat: chatId }).sort({ createdAt: 1 });
+        // Messages sent in this browser session are known by clientId, older ones by _id
+        const index = messages.findIndex((m) =>
+            m.role === "user" && (m._id.toString() === messageId || m.clientId === messageId));
+        if (index === -1) {
+            return res.status(404).json({ message: "Message not found" });
+        }
+
+        const target = messages[index];
+        // Generate first, so nothing is lost if the AI request fails
+        const reply = await generateResponse([...messages.slice(0, index), { role: "user", content }]);
+
+        target.content = content;
+        await target.save();
+        await messageModel.deleteMany({ _id: { $in: messages.slice(index + 1).map((m) => m._id) } });
+        const aiMessage = await messageModel.create({ chat: chatId, content: reply, role: "ai" });
+
+        return res.json({ aiMessage });
+    } catch (error) {
+        console.error("Error editing message:", error);
+        return res.status(500).json({ message: "Unable to edit message" });
+    }
 }

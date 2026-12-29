@@ -1,4 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
+import UserMessage from "../components/UserMessage";
+import CopyButton from "../components/CopyButton";
+import { useSidebarWidth } from "../hooks/useSidebarWidth";
+import { editMessage } from "../hooks/editMessage";
 import { Volume2 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import { useChat } from "../hooks/useChat";
@@ -12,7 +16,8 @@ import { useChatStore } from "../chat.store";
 
 const Dashboard = () => {
   const chat = useChat();
-    const t = useText();
+  const sidebar = useSidebarWidth();
+  const t = useText();
   const preferences = useAuthStore((state) => state.user?.preferences);
   const [speakingId, setSpeakingId] = useState(null);
 
@@ -23,8 +28,11 @@ const Dashboard = () => {
       return;
     }
     setSpeakingId(message.id);
-    speak(message.content, { voice: preferences?.voice, language: preferences?.language || "en" },
-      () => setSpeakingId((id) => (id === message.id ? null : id)));
+    speak(
+      message.content,
+      { voice: preferences?.voice, language: preferences?.language || "en" },
+      () => setSpeakingId((id) => (id === message.id ? null : id)),
+    );
   };
   const [chatInput, setChatInput] = useState("");
   const [isTyping, setIsTyping] = useState(false);
@@ -38,7 +46,8 @@ const Dashboard = () => {
 
   useEffect(() => {
     const completeRequest = (payload) => {
-      const requestId = payload.requestId || pendingRequests.current.keys().next().value;
+      const requestId =
+        payload.requestId || pendingRequests.current.keys().next().value;
       const pendingRequest = pendingRequests.current.get(requestId);
 
       if (!pendingRequest) return;
@@ -56,7 +65,8 @@ const Dashboard = () => {
     };
 
     const failRequest = (payload) => {
-      const requestId = payload.requestId || pendingRequests.current.keys().next().value;
+      const requestId =
+        payload.requestId || pendingRequests.current.keys().next().value;
       const pendingRequest = pendingRequests.current.get(requestId);
 
       if (!pendingRequest) return;
@@ -99,45 +109,53 @@ const Dashboard = () => {
     setIsTyping(true);
     setChatInput("");
 
-    chat.handleSendMessage({
-      message: trimmedMessage,
-      chatId: currentChatId,
-      optimisticChatId,
-      requestId,
-      socketId: socket.id,
-    }).then((data) => {
-      if (!pendingRequests.current.has(requestId)) return;
+    chat
+      .handleSendMessage({
+        message: trimmedMessage,
+        chatId: currentChatId,
+        optimisticChatId,
+        requestId,
+        socketId: socket.id,
+      })
+      .then((data) => {
+        if (!pendingRequests.current.has(requestId)) return;
 
-      const fallbackReply = data.aiMessage?.content || data.reply;
-      if (fallbackReply && data.chatId) {
-        handleSocketResponse.current({
-          requestId,
-          chatId: data.chatId,
-          reply: fallbackReply,
-          title: data.chat?.title,
-        });
-      }
-    }).catch((error) => {
-      handleSocketError.current({ requestId, error: error.message });
-    });
+        const fallbackReply = data.aiMessage?.content || data.reply;
+        if (fallbackReply && data.chatId) {
+          handleSocketResponse.current({
+            requestId,
+            chatId: data.chatId,
+            reply: fallbackReply,
+            title: data.chat?.title,
+          });
+        }
+      })
+      .catch((error) => {
+        handleSocketError.current({ requestId, error: error.message });
+      });
   };
-
+  const handleEditMessage = async (messageId, content) => {
+    setIsTyping(true);
+    await editMessage(currentChatId, messageId, content);
+    setIsTyping(false);
+  };
   const openChat = (chatId) => {
     chat.handleOpenChat(chatId, chats);
   };
 
   return (
     <main className="h-screen w-full bg-[var(--bg)] flex font-sans overflow-hidden">
-      <aside className="hidden md:flex flex-col w-64 shrink-0 border-r border-white/[0.06] bg-[var(--sidebar)] px-4 py-6 overflow-hidden">
-     
-     
+      <aside
+        style={{ width: sidebar.width }}
+        className="relative hidden md:flex flex-col shrink-0 border-r border-white/[0.06] bg-[var(--sidebar)] px-4 py-6 overflow-hidden"
+      >
         <div className="flex items-center gap-2.5 mb-8 px-1">
           <div className="w-8 h-8 rounded-lg bg-[#ffff] flex items-center justify-center shrink-0">
-           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="16" fill="#f97316"/>
-  <path d="M14 50l3-11a18 18 0 1 1 6 6z" fill="#fff"/>
-  <circle cx="32" cy="30" r="7" fill="#f97316"/>
-</svg>{" "}
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+              <rect width="64" height="64" rx="16" fill="#f97316" />
+              <path d="M14 50l3-11a18 18 0 1 1 6 6z" fill="#fff" />
+              <circle cx="32" cy="30" r="7" fill="#f97316" />
+            </svg>{" "}
           </div>
           <span className="text-[15px] font-semibold tracking-tight text-white/90">
             ASKit
@@ -188,9 +206,17 @@ const Dashboard = () => {
           ))}
         </nav>
 
-       <div className="mt-4 pt-3 border-t border-white/[0.06]">
+        <div className="mt-4 pt-3 border-t border-white/[0.06]">
           <AccountMenu />
         </div>
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize sidebar"
+          onPointerDown={sidebar.startDrag}
+          onDoubleClick={sidebar.reset}
+          className="absolute right-0 top-0 h-full w-1.5 cursor-col-resize touch-none hover:bg-[#f97316]/50"
+        />
       </aside>
 
       <section className="flex flex-col flex-1 min-w-0 relative">
@@ -206,13 +232,16 @@ const Dashboard = () => {
               </svg>
             </div>
             <span className="text-[13px] text-white/30 hidden md:block">
-              ASKit 
+              ASKit
             </span>
           </div>
 
           <div className="flex items-center gap-2">
-
-            <button type="button" onClick={() => chat.handleNewChat()} className="md:hidden px-3 py-1.5 rounded-md border border-white/[0.08] text-[11px] text-white/70">
+            <button
+              type="button"
+              onClick={() => chat.handleNewChat()}
+              className="md:hidden px-3 py-1.5 rounded-md border border-white/[0.08] text-[11px] text-white/70"
+            >
               {t.newChat}
             </button>
 
@@ -221,27 +250,32 @@ const Dashboard = () => {
               onClick={() => {
                 if (!currentChatId) return;
                 chat.handleDeleteChat(currentChatId).catch((error) => {
-                  useChatStore.getState().setError(error.response?.data?.message || "Failed to delete chat");
+                  useChatStore
+                    .getState()
+                    .setError(
+                      error.response?.data?.message || "Failed to delete chat",
+                    );
                 });
               }}
               disabled={!currentChatId}
               className="px-3 py-1.5 rounded-md bg-white/[0.04] border border-white/[0.08] text-[11px] text-white/70 font-medium tracking-wide
 transition-all duration-200 ease-out hover:bg-red-500/10 hover:border-red-400/40 hover:text-red-300 hover:shadow-lg hover:shadow-red-500/20 hover:scale-105 active:scale-95"
             >
-             {t.delete}
+              {t.delete}
             </button>
 
             <div className="md:hidden">
               <AccountMenu compact />
             </div>
-
           </div>
         </header>
 
-
         <div className="flex-1 overflow-y-auto px-4 md:px-8 lg:px-16 xl:px-32 py-8 space-y-6 pb-40">
           {chatError && (
-            <div role="alert" className="rounded-lg border border-red-400/20 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+            <div
+              role="alert"
+              className="rounded-lg border border-red-400/20 bg-red-500/10 px-4 py-3 text-sm text-red-200"
+            >
               {chatError}
             </div>
           )}
@@ -264,14 +298,16 @@ transition-all duration-200 ease-out hover:bg-red-500/10 hover:border-red-400/40
 
               <div
                 className={`max-w-[72%] text-[14px] leading-relaxed
-                  ${
-                    message.role === "user"
-                      ? "bg-white/[0.07] border border-white/[0.09] text-white/85 rounded-2xl rounded-tr-sm px-4 py-3"
-                      : "text-white/80"
-                  }`}
+                  ${message.role === "user" ? "min-w-0" : "text-white/80"}`}
               >
                 {message.role === "user" ? (
-                  <p>{message.content}</p>
+                  <UserMessage
+                    content={message.content}
+                    canEdit={
+                      !isTyping && !currentChatId?.startsWith("pending-")
+                    }
+                    onEdit={(text) => handleEditMessage(message.id, text)}
+                  />
                 ) : (
                   <ReactMarkdown
                     components={{
@@ -318,7 +354,9 @@ transition-all duration-200 ease-out hover:bg-red-500/10 hover:border-red-400/40
                         return isBlock ? (
                           <code className="block">{children}</code>
                         ) : (
-                          <code className="rounded-md bg-white/[0.08] border border-white/[0.06] px-1.5 py-0.5 text-[12.5px] font-mono text-[#f97316]">                            {children}
+                          <code className="rounded-md bg-white/[0.08] border border-white/[0.06] px-1.5 py-0.5 text-[12.5px] font-mono text-[#f97316]">
+                            {" "}
+                            {children}
                           </code>
                         );
                       },
@@ -328,7 +366,9 @@ transition-all duration-200 ease-out hover:bg-red-500/10 hover:border-red-400/40
                         </pre>
                       ),
                       blockquote: ({ children }) => (
-                        <blockquote className="border-l-2 border-[#f97316]/40 pl-3 my-2 text-white/55 italic">                          {children}
+                        <blockquote className="border-l-2 border-[#f97316]/40 pl-3 my-2 text-white/55 italic">
+                          {" "}
+                          {children}
                         </blockquote>
                       ),
                     }}
@@ -337,10 +377,18 @@ transition-all duration-200 ease-out hover:bg-red-500/10 hover:border-red-400/40
                     {message.content}
                   </ReactMarkdown>
                 )}
-                  {message.role !== "user" && (
-                  <button type="button" onClick={() => toggleSpeech(message)} className="mt-2 flex items-center gap-1.5 text-[11px] text-white/40 hover:text-white/70">
-                    <Volume2 size={13} /> {speakingId === message.id ? t.stop : t.listen}
-                  </button>
+                {message.role !== "user" && (
+                  <div className="mt-2 flex items-center gap-3">
+                    <CopyButton text={message.content} />
+                    <button
+                      type="button"
+                      onClick={() => toggleSpeech(message)}
+                      className="flex items-center gap-1.5 text-[11px] text-white/40 hover:text-white/70"
+                    >
+                      <Volume2 size={13} />{" "}
+                      {speakingId === message.id ? t.stop : t.listen}
+                    </button>
+                  </div>
                 )}
               </div>
             </div>
@@ -350,10 +398,17 @@ transition-all duration-200 ease-out hover:bg-red-500/10 hover:border-red-400/40
             <div className="flex items-center gap-3" aria-live="polite">
               <div className="w-6 h-6 rounded-full bg-gradient-to-br from-[#6366f1] to-[#8b5cf6] flex items-center justify-center shrink-0">
                 <svg width="10" height="10" viewBox="0 0 14 14" fill="none">
-                  <path d="M7 1L12.5 4.5V9.5L7 13L1.5 9.5V4.5L7 1Z" fill="white" fillOpacity="0.85" />
+                  <path
+                    d="M7 1L12.5 4.5V9.5L7 13L1.5 9.5V4.5L7 1Z"
+                    fill="white"
+                    fillOpacity="0.85"
+                  />
                 </svg>
               </div>
-              <div className="typing-dots text-white/50" aria-label="AI is thinking">
+              <div
+                className="typing-dots text-white/50"
+                aria-label="AI is thinking"
+              >
                 <span className="typing-dot" />
                 <span className="typing-dot" />
                 <span className="typing-dot" />
@@ -363,7 +418,9 @@ transition-all duration-200 ease-out hover:bg-red-500/10 hover:border-red-400/40
         </div>
 
         {/* ── Input Footer ── */}
-        <div className="absolute bottom-0 left-0 right-0 px-4 md:px-8 lg:px-16 xl:px-32 pb-6 pt-4 bg-gradient-to-t from-[var(--fade)] via-[var(--fade)] to-transparent">          <form
+        <div className="absolute bottom-0 left-0 right-0 px-4 md:px-8 lg:px-16 xl:px-32 pb-6 pt-4 bg-gradient-to-t from-[var(--fade)] via-[var(--fade)] to-transparent">
+          {" "}
+          <form
             onSubmit={handleSubmitMessage}
             className="flex items-end gap-2 bg-[var(--composer)] border border-white/[0.09] rounded-2xl px-4 py-3 focus-within:border-white/20 transition-colors duration-200 shadow-xl shadow-black/30"
           >
@@ -381,7 +438,8 @@ transition-all duration-200 ease-out hover:bg-red-500/10 hover:border-red-400/40
               className={`shrink-0 w-8 h-8 rounded-xl flex items-center justify-center transition-all duration-150
                 ${
                   chatInput.trim() && !isTyping
-                    ? "bg-[#f97316] text-[#fff] hover:opacity-90 active:scale-95"                    : "bg-white/[0.05] text-white/20 cursor-not-allowed"
+                    ? "bg-[#f97316] text-[#fff] hover:opacity-90 active:scale-95"
+                    : "bg-white/[0.05] text-white/20 cursor-not-allowed"
                 }`}
             >
               <svg width="13" height="13" viewBox="0 0 13 13" fill="none">

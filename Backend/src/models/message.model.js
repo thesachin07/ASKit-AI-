@@ -7,6 +7,9 @@ const messageSchema = new mongoose.Schema(
             ref: 'Chat',
             required: true,
         },
+        clientId: {
+            type: String,
+        },
         content: {
             type: String,
             required: true,
