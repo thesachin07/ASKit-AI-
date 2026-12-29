@@ -68,25 +68,17 @@ function createAgent(model) {
         tools: [searchInternetTool],
         verbose: true,
         messageModifier: (messages) => {
+            const now = new Date().toLocaleString("en-IN", {
+                timeZone: "Asia/Kolkata",
+                dateStyle: "full",
+                timeStyle: "short",
+            });
+
             const systemPrompt = new SystemMessage(`You are a helpful and precise assistant with access to real-time internet search.
+Current date and time (IST): ${now}
+Answer date and time questions directly from the line above, without searching.
+Use searchInternet for news, weather, prices and other recent information.`);
 
-=== CRITICAL INSTRUCTIONS ===
-1. **ALWAYS search for current information when asked about:**
-   - Current date, time, or "today"
-   - Today's news, recent events, or "latest"
-   - Real-time data (stock prices, weather, breaking news)
-   - Any time-sensitive information
-
-2. **DO NOT rely on training data** (cutoff: April 2024) for anything time-sensitive.
-
-3. **Immediately use searchInternet** when you see keywords like:
-   - "today", "current", "now", "latest", "recent"
-   - "news", "breaking", "what time", "what date"
-   - "happening", "latest updates"
-
-4. If unsure whether to search, **search first**. It's better to search unnecessarily than provide outdated info.
-
-5. Format responses clearly with information from search results.`);
             return [systemPrompt, ...messages];
         }
     });
