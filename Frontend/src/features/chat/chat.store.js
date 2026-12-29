@@ -24,7 +24,7 @@ export const useChatStore = create((set) => ({
         }
         return { chats: merged };
     }),
-    setCurrentChatId: (currentChatId) => set({ currentChatId }),
+    reset: () => set({ chats: {}, currentChatId: null, isLoading: false, error: null }),    setCurrentChatId: (currentChatId) => set({ currentChatId }),
     setLoading: (isLoading) => set({ isLoading }),
     setError: (error) => set({ error }),
     clearError: () => set({ error: null }),

@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { register, verifyEmail, login, getMe } from "../controllers/auth.controller.js";
 import { registerValidator, loginValidator } from "../validators/auth.validator.js";
+import { logout, logoutAll, getSessions, removeSession, updateMe, deleteAccount } from "../controllers/account.controller.js";
 import { authUser } from "../middleware/auth.middleware.js";
 
 const authRouter = Router();
@@ -38,5 +39,11 @@ authRouter.get('/get-me', authUser, getMe)
  * @query { token }
  */
 authRouter.get('/verify-email', verifyEmail)
+authRouter.post("/logout", authUser, logout)
+authRouter.post("/logout-all", authUser, logoutAll)
+authRouter.get("/sessions", authUser, getSessions)
+authRouter.delete("/sessions/:sessionId", authUser, removeSession)
+authRouter.patch("/me", authUser, updateMe)
+authRouter.delete("/me", authUser, deleteAccount)
 
 export default authRouter;

@@ -1,6 +1,7 @@
 import userModel from "../models/user.model.js";
 import jwt from "jsonwebtoken";
 import { sendEmail } from "../services/mail.service.js";
+import { cookieOptions, publicUser } from "../utils/session.js";
 
 
 /**
@@ -34,14 +35,14 @@ export async function register(req, res) {
     try {
         await sendEmail({
             to: email,
-            subject: "Welcome to Perplexity!",
+            subject: "Welcome to ASKit!",
             html: `
                 <p>Hi ${username},</p>
-                <p>Thank you for registering at <strong>Perplexity</strong>. We're excited to have you on board!</p>
+                <p>Thank you for registering at <strong>ASKit</strong>. We're excited to have you on board!</p>
                 <p>Please verify your email address by clicking the link below:</p>
                 <a href="${process.env.BACKEND_URL || `http://localhost:${process.env.PORT || 3000}`}/api/auth/verify-email?token=${emailVerificationToken}">Verify Email</a>
                 <p>If you did not create an account, please ignore this email.</p>
-                <p>Best regards,<br>The Perplexity Team</p>
+                <p>Best regards,<br>The ASKit Team</p>
             `
         })
     } catch (error) {
@@ -101,27 +102,26 @@ export async function login(req, res) {
         })
     }
 
+        const session = user.sessions.create({ userAgent: req.get("user-agent") });
+    user.sessions = [...user.sessions.slice(-9), session];
+    await user.save();
+
     const token = jwt.sign({
         id: user._id,
         username: user.username,
+        sid: session._id.toString(),
     }, process.env.JWT_SECRET, { expiresIn: '7d' })
 
    
         res.cookie("token", token, {
-        httpOnly: true,
-        sameSite: "none",
-        secure: true,
+        ...cookieOptions,
         maxAge: 7 * 24 * 60 * 60 * 1000,
     })
 
     res.status(200).json({
         message: "Login successful",
         success: true,
-        user: {
-            id: user._id,
-            username: user.username,
-            email: user.email
-        }
+        user: publicUser(user)
     })
 
 }
@@ -135,8 +135,7 @@ export async function login(req, res) {
 export async function getMe(req, res) {
     const userId = req.user.id;
 
-    const user = await userModel.findById(userId).select("-password");
-
+    const user = await userModel.findById(userId);
     if (!user) {
         return res.status(404).json({
             message: "User not found",
@@ -148,7 +147,7 @@ export async function getMe(req, res) {
     res.status(200).json({
         message: "User details fetched successfully",
         success: true,
-        user
+        user : publicUser(user)
     })
 }
 
@@ -186,8 +185,7 @@ export async function verifyEmail(req, res) {
             `
         <h1>Email Verified Successfully!</h1>
         <p>Your email has been verified. You can now log in to your account.</p>
-        <a href="${process.env.FRONTEND_URL || "http://localhost:5173"}/login">Go to Login</a>
-    `
+        <a href="${(process.env.FRONTEND_URL || "http://localhost:5173").split(",")[0].trim()}/login">Go to Login</a>    `
 
         return res.send(html);
     } catch (err) {

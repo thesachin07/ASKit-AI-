@@ -1,5 +1,6 @@
 import { Server } from "socket.io";
 import jwt from "jsonwebtoken";
+import { verifySession } from "../middleware/auth.middleware.js";
 
 export let io = null;
 
@@ -11,7 +12,7 @@ export function initSocket(httpServer) {
         }
     })
 
-    io.use((socket, next) => {
+    io.use(async(socket, next) => {
         const cookieHeader = socket.handshake.headers.cookie || "";
         const token = cookieHeader
             .split(";")
@@ -24,7 +25,8 @@ export function initSocket(httpServer) {
         }
 
         try {
-            const decoded = jwt.verify(decodeURIComponent(token), process.env.JWT_SECRET);
+            const decoded = await verifySession(decodeURIComponent(token));
+            if (!decoded) return next(new Error("Unauthorized"));
             socket.data.userId = decoded.id;
             next();
         } catch {

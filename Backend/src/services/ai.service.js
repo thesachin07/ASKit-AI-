@@ -62,7 +62,7 @@ const searchInternetTool = tool(
 );
 
 // Create agent with the appropriate model
-function createAgent(model) {
+function createAgent(model, language = "en") {
     return createReactAgent({
         llm: model,
         tools: [searchInternetTool],
@@ -78,7 +78,6 @@ function createAgent(model) {
 Current date and time (IST): ${now}
 Answer date and time questions directly from the line above, without searching.
 Use searchInternet for news, weather, prices and other recent information.`);
-
             return [systemPrompt, ...messages];
         }
     });

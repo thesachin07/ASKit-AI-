@@ -1,10 +1,4 @@
-import axios from "axios";
-
-const api = axios.create({
-    baseURL: import.meta.env.VITE_API_URL || "https://perplexity-hlma.onrender.com",
-    withCredentials: true,
-})
-
+import api from "../../../api";
 
 export const sendMessage = async ({ message, chatId, socketId, requestId }) => {
     const response = await api.post(

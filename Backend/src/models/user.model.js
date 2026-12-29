@@ -21,6 +21,22 @@ const userSchema = new mongoose.Schema(
             required: true,
             minlength: 6,
         },
+                phone: {
+            type: String,
+            default: "",
+            trim: true,
+        },
+        preferences: {
+            theme: { type: String, enum: ["light", "dark"], default: "dark" },
+            language: { type: String, enum: ["en", "hi"], default: "en" },
+            voice: { type: String, default: "" },
+        },
+        sessions: [
+            {
+                userAgent: String,
+                createdAt: { type: Date, default: Date.now },
+            },
+        ],
         verified: {
             type: Boolean,
             default: false,

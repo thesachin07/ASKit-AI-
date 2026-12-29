@@ -1,34 +1,32 @@
 import jwt from "jsonwebtoken";
 
+import userModel from "../models/user.model.js";
 
-
-
-export function authUser(req, res, next) {
-
-    const token = req.cookies.token;
-
-    if (!token) {
-        return res.status(401).json({
-            message: "Unauthorized",
-            success: false,
-            err: "No token provided"
-        })
-    }
-
+export async function verifySession(token) {
+    let decoded;
     try {
+        decoded = jwt.verify(token, process.env.JWT_SECRET);
+    } catch {
+        return null;
+    }
+    if (!decoded.id || !decoded.sid) return null;
+    const active = await userModel.exists({ _id: decoded.id, "sessions._id": decoded.sid });
+    return active ? decoded : null;
+}
 
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+export async function authUser(req, res, next) {
+    const token = req.cookies.token;
+    const decoded = token ? await verifySession(token) : null;
 
-        req.user = decoded;
-
-        next();
-
-    } catch (err) {
+    if (!decoded) {
         return res.status(401).json({
             message: "Unauthorized",
             success: false,
-            err: "Invalid token"
+            err: "Please log in again"
         })
     }
+
+   req.user = decoded;
+   next();
 
 }

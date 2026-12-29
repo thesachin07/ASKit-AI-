@@ -1,12 +1,31 @@
 import React, { useEffect, useRef, useState } from "react";
+import { Volume2 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import { useChat } from "../hooks/useChat";
+import AccountMenu from "../../account/AccountMenu";
+import { useText } from "../../account/i18n";
+import { speak, stopSpeaking } from "../../account/voice";
+import { useAuthStore } from "../../auth/auth.store";
 import remarkGfm from "remark-gfm";
 import { socket } from "../service/chat.socket";
 import { useChatStore } from "../chat.store";
 
 const Dashboard = () => {
   const chat = useChat();
+    const t = useText();
+  const preferences = useAuthStore((state) => state.user?.preferences);
+  const [speakingId, setSpeakingId] = useState(null);
+
+  const toggleSpeech = (message) => {
+    if (speakingId === message.id) {
+      stopSpeaking();
+      setSpeakingId(null);
+      return;
+    }
+    setSpeakingId(message.id);
+    speak(message.content, { voice: preferences?.voice, language: preferences?.language || "en" },
+      () => setSpeakingId((id) => (id === message.id ? null : id)));
+  };
   const [chatInput, setChatInput] = useState("");
   const [isTyping, setIsTyping] = useState(false);
   const pendingRequests = useRef(new Map());
@@ -108,34 +127,20 @@ const Dashboard = () => {
   };
 
   return (
-    <main className="h-screen w-full bg-[#18181a] flex font-sans overflow-hidden">
-      <aside className="hidden md:flex flex-col w-64 shrink-0 border-r border-white/[0.06] bg-[#101011] px-4 py-6 overflow-hidden">
+    <main className="h-screen w-full bg-[var(--bg)] flex font-sans overflow-hidden">
+      <aside className="hidden md:flex flex-col w-64 shrink-0 border-r border-white/[0.06] bg-[var(--sidebar)] px-4 py-6 overflow-hidden">
      
      
         <div className="flex items-center gap-2.5 mb-8 px-1">
           <div className="w-8 h-8 rounded-lg bg-[#ffff] flex items-center justify-center shrink-0">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              shape-rendering="geometricPrecision"
-              text-rendering="geometricPrecision"
-              image-rendering="optimizeQuality"
-              fill-rule="evenodd"
-              clip-rule="evenodd"
-              viewBox="0 0 512 509.64"
-            >
-              <path
-                fill="#1F1F1F"
-                d="M115.613 0h280.774C459.974 0 512 52.025 512 115.612v278.415c0 63.587-52.026 115.613-115.613 115.613H115.613C52.026 509.64 0 457.614 0 394.027V115.612C0 52.025 52.026 0 115.613 0z"
-              />
-              <path
-                fill="#fff"
-                fill-rule="nonzero"
-                d="M348.851 128.063l-68.946 58.302h68.946v-58.302zm-83.908 48.709l100.931-85.349v94.942h32.244v143.421h-38.731v90.004l-94.442-86.662v83.946h-17.023v-83.906l-96.596 86.246v-89.628h-37.445V186.365h38.732V90.768l95.309 84.958v-83.16h17.023l-.002 84.206zm-29.209 26.616c-34.955.02-69.893 0-104.83 0v109.375h20.415v-27.121l84.415-82.254zm41.445 0l82.208 82.324v27.051h21.708V203.388c-34.617 0-69.274.02-103.916 0zm-42.874-17.023l-64.669-57.646v57.646h64.669zm13.617 124.076v-95.2l-79.573 77.516v88.731l79.573-71.047zm17.252-95.022v94.863l77.19 70.83c0-29.485-.012-58.943-.012-88.425l-77.178-77.268z"
-              />
-            </svg>{" "}
+           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="16" fill="#f97316"/>
+  <path d="M14 50l3-11a18 18 0 1 1 6 6z" fill="#fff"/>
+  <circle cx="32" cy="30" r="7" fill="#f97316"/>
+</svg>{" "}
           </div>
           <span className="text-[15px] font-semibold tracking-tight text-white/90">
-            Perplexity
+            ASKit
           </span>
         </div>
 
@@ -158,11 +163,11 @@ const Dashboard = () => {
               strokeLinecap="round"
             />
           </svg>
-          New Chat
+          {t.newChat}
         </button>
 
         <p className="text-[10px] uppercase tracking-widest text-white/25 font-medium mb-2 px-1">
-          Recents
+          {t.recents}
         </p>
 
         <nav className="flex flex-col gap-0.5 overflow-y-auto flex-1">
@@ -183,9 +188,8 @@ const Dashboard = () => {
           ))}
         </nav>
 
-        <div className="mt-4 pt-4 border-t border-white/[0.06] flex items-center gap-2.5 px-1">
-          <div className="w-6 h-6 rounded-full bg-gradient-to-br from-violet-400 to-indigo-500 shrink-0" />
-          <span className="text-[12px] text-white/40 truncate">My Account</span>
+       <div className="mt-4 pt-3 border-t border-white/[0.06]">
+          <AccountMenu />
         </div>
       </aside>
 
@@ -202,11 +206,16 @@ const Dashboard = () => {
               </svg>
             </div>
             <span className="text-[13px] text-white/30 hidden md:block">
-              Perplexity
+              ASKit 
             </span>
           </div>
 
           <div className="flex items-center gap-2">
+
+            <button type="button" onClick={() => chat.handleNewChat()} className="md:hidden px-3 py-1.5 rounded-md border border-white/[0.08] text-[11px] text-white/70">
+              {t.newChat}
+            </button>
+
             <button
               type="button"
               onClick={() => {
@@ -219,8 +228,13 @@ const Dashboard = () => {
               className="px-3 py-1.5 rounded-md bg-white/[0.04] border border-white/[0.08] text-[11px] text-white/70 font-medium tracking-wide
 transition-all duration-200 ease-out hover:bg-red-500/10 hover:border-red-400/40 hover:text-red-300 hover:shadow-lg hover:shadow-red-500/20 hover:scale-105 active:scale-95"
             >
-              Delete
+             {t.delete}
             </button>
+
+            <div className="md:hidden">
+              <AccountMenu compact />
+            </div>
+
           </div>
         </header>
 
@@ -304,8 +318,7 @@ transition-all duration-200 ease-out hover:bg-red-500/10 hover:border-red-400/40
                         return isBlock ? (
                           <code className="block">{children}</code>
                         ) : (
-                          <code className="rounded-md bg-white/[0.08] border border-white/[0.06] px-1.5 py-0.5 text-[12.5px] font-mono text-violet-300">
-                            {children}
+                          <code className="rounded-md bg-white/[0.08] border border-white/[0.06] px-1.5 py-0.5 text-[12.5px] font-mono text-[#f97316]">                            {children}
                           </code>
                         );
                       },
@@ -315,8 +328,7 @@ transition-all duration-200 ease-out hover:bg-red-500/10 hover:border-red-400/40
                         </pre>
                       ),
                       blockquote: ({ children }) => (
-                        <blockquote className="border-l-2 border-violet-500/40 pl-3 my-2 text-white/55 italic">
-                          {children}
+                        <blockquote className="border-l-2 border-[#f97316]/40 pl-3 my-2 text-white/55 italic">                          {children}
                         </blockquote>
                       ),
                     }}
@@ -324,6 +336,11 @@ transition-all duration-200 ease-out hover:bg-red-500/10 hover:border-red-400/40
                   >
                     {message.content}
                   </ReactMarkdown>
+                )}
+                  {message.role !== "user" && (
+                  <button type="button" onClick={() => toggleSpeech(message)} className="mt-2 flex items-center gap-1.5 text-[11px] text-white/40 hover:text-white/70">
+                    <Volume2 size={13} /> {speakingId === message.id ? t.stop : t.listen}
+                  </button>
                 )}
               </div>
             </div>
@@ -346,16 +363,15 @@ transition-all duration-200 ease-out hover:bg-red-500/10 hover:border-red-400/40
         </div>
 
         {/* ── Input Footer ── */}
-        <div className="absolute bottom-0 left-0 right-0 px-4 md:px-8 lg:px-16 xl:px-32 pb-6 pt-4 bg-gradient-to-t from-[#0a0c10] via-[#0a0c10]/95 to-transparent">
-          <form
+        <div className="absolute bottom-0 left-0 right-0 px-4 md:px-8 lg:px-16 xl:px-32 pb-6 pt-4 bg-gradient-to-t from-[var(--fade)] via-[var(--fade)] to-transparent">          <form
             onSubmit={handleSubmitMessage}
-            className="flex items-end gap-2 bg-[#151618] border border-white/[0.09] rounded-2xl px-4 py-3 focus-within:border-white/20 transition-colors duration-200 shadow-xl shadow-black/30"
+            className="flex items-end gap-2 bg-[var(--composer)] border border-white/[0.09] rounded-2xl px-4 py-3 focus-within:border-white/20 transition-colors duration-200 shadow-xl shadow-black/30"
           >
             <input
               type="text"
               value={chatInput}
               onChange={(e) => setChatInput(e.target.value)}
-              placeholder="Ask anything..."
+              placeholder={t.ask}
               className="flex-1 bg-transparent text-[14px] text-white/85 placeholder-white/20 outline-none py-0.5 min-h-[24px]"
             />
 
@@ -365,8 +381,7 @@ transition-all duration-200 ease-out hover:bg-red-500/10 hover:border-red-400/40
               className={`shrink-0 w-8 h-8 rounded-xl flex items-center justify-center transition-all duration-150
                 ${
                   chatInput.trim() && !isTyping
-                    ? "bg-gradient-to-br from-[#8e91df] to-[#1c1c1c] text-white hover:opacity-90 active:scale-95"
-                    : "bg-white/[0.05] text-white/20 cursor-not-allowed"
+                    ? "bg-[#f97316] text-[#fff] hover:opacity-90 active:scale-95"                    : "bg-white/[0.05] text-white/20 cursor-not-allowed"
                 }`}
             >
               <svg width="13" height="13" viewBox="0 0 13 13" fill="none">

@@ -34,3 +34,31 @@
 		opacity: 1;
 	}
 }
+:root {
+	--bg: #18181a;
+	--sidebar: #101011;
+	--panel: #2a2a2d;
+	--composer: #151618;
+	--fade: #0a0c10;
+	color-scheme: dark;
+}
+
+/* Light theme: flip the colour variables that the utility classes read */
+:root[data-theme="light"] {
+	--bg: #ffffff;
+	--sidebar: #f4f4f5;
+	--panel: #ffffff;
+	--composer: #ffffff;
+	--fade: #ffffff;
+	--color-white: #111113;
+	--color-zinc-950: #fafafa;
+	--color-zinc-900: #ffffff;
+	--color-zinc-800: #e4e4e7;
+	--color-zinc-700: #d4d4d8;
+	--color-zinc-300: #52525b;
+	--color-zinc-200: #3f3f46;
+	--color-zinc-100: #18181b;
+	--color-red-200: #b91c1c;
+	--color-red-300: #b91c1c;
+	color-scheme: light;
+}

@@ -14,7 +14,7 @@ const corsOrigins = (process.env.FRONTEND_URL || "http://localhost:5173")
 app.use(cors({
     origin: corsOrigins,
     credentials: true,
-    methods: ["GET", "POST", "PUT", "DELETE"],
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
 }));
 
 // Middlewares

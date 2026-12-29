@@ -1,6 +1,7 @@
 import { generateResponse, generateChatTitle } from "../services/ai.service.js";
 import chatModel from "../models/chat.model.js"
 import messageModel from "../models/message.model.js";
+import userModel from "../models/user.model.js";
 import { getIO } from "../sockets/server.socket.js";
 
 export async function sendMessage(req, res) {
@@ -42,7 +43,8 @@ export async function sendMessage(req, res) {
         });
 
         const messages = await messageModel.find({ chat: resolvedChatId }).sort({ createdAt: 1 });
-        const result = await generateResponse(messages);
+        const user = await userModel.findById(req.user.id).select("preferences");
+        const result = await generateResponse(messages, user?.preferences?.language);
 
         const aiMessage = await messageModel.create({
             chat: resolvedChatId,
