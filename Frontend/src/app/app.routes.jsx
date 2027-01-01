@@ -4,6 +4,7 @@ import Register from "../features/auth/pages/Register";
 import Dashboard from "../features/chat/pages/Dashboard";
 import Protected from "../features/auth/components/Protected";
 import { Navigate } from "react-router";
+import GuestChat from "../features/chat/pages/GuestChat";
 
 export const router = createBrowserRouter([
     // {
@@ -21,7 +22,7 @@ export const router = createBrowserRouter([
    
     {
         path: "/",
-        element: <Protected>
+        element: <Protected guest={<GuestChat />}>
             <Dashboard />
         </Protected>
     },

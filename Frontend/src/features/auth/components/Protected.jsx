@@ -3,7 +3,7 @@ import { Navigate } from 'react-router'
 import { useAuthStore } from '../auth.store'
 
 
-const Protected = ({ children }) => {
+const Protected = ({ children, guest }) => {
     const user = useAuthStore((state) => state.user)
     const loading = useAuthStore((state) => state.loading)
 
@@ -11,9 +11,10 @@ const Protected = ({ children }) => {
         return <div>Loading...</div>
     }
 
-    if (!user) {
-        return <Navigate to="/login" replace />
-    }
+   if (!user) {
+  if (guest) return guest;
+  return <Navigate to="/login" replace />;
+}
 
 
     return children

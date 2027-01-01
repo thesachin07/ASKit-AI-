@@ -8,6 +8,7 @@ const api = axios.create({
 
 // If this device was signed out from elsewhere, go back to the login page.
 api.interceptors.response.use(undefined, (error) => {
+    if (error.response?.status === 429) error.message = error.response.data.message;
     if (error.response?.status === 401) useAuthStore.getState().resetAuth();
     return Promise.reject(error);
 });
